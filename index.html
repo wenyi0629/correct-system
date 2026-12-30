@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>作業訂正小幫手 v3.9</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        
+        :root {
+            --primary-color: #34C759;
+            --secondary-color: #007AFF;
+            --warning-color: #FFC700;
+            --card-bg: rgba(45, 45, 45, 0.4); 
+            --card-border: rgba(255, 255, 255, 0.15); 
+            --text-color-primary: rgba(255, 255, 255, 0.9); 
+            --text-color-secondary: rgba(255, 255, 255, 0.6); 
+            --input-bg: rgba(0, 0, 0, 0.2);
+            --shadow-color: rgba(0, 0, 0, 0.2);
+            --delete-color: #FF3B30;
+            --control-border-radius: 14px;
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; margin: 0; }
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            color: var(--text-color-primary);
+            -webkit-font-smoothing: antialiased;
+            background-color: #2b3440;
+            background-image: linear-gradient(160deg, #3a4a63, #232a36);
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            padding-bottom: 20px; /* 為底部署名留出空間 */
+        }
+        
+        .app-screen { display: none; padding: 20px; width: 100%; min-height: 100%; }
+        .app-screen.active { display: flex; flex-direction: column; animation: screenFadeIn 0.4s ease; }
+        @keyframes screenFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .container { max-width: 800px; margin: 0 auto; width: 100%; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; gap: 15px;}
+        h1 { font-weight: 700; font-size: 2.2em; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.35); }
+        
+        .card, .modal-card { background: var(--card-bg); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); border-radius: 20px; border: 1px solid var(--card-border); box-shadow: 0 8px 32px 0 var(--shadow-color); }
+        h2 { font-weight: 600; color: var(--text-color-primary); margin: 0 0 25px; font-size: 1.5em;}
+        
+        input, button { border-radius: var(--control-border-radius) !important; font-family: inherit; }
+        input { background-color: var(--input-bg); border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 2px rgba(0,0,0,0.1); padding: 14px 18px; font-size: 1em; width: 100%; color: var(--text-color-primary); }
+        input:focus { outline: none; border-color: var(--secondary-color); box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.3); }
+        button { padding: 14px 22px; border: none; font-weight: 600; cursor: pointer; transition: all 0.3s ease; }
+        .btn-primary { background: var(--secondary-color); color: white; }
+        .btn-warning { background-color: var(--warning-color); color: #1d1d1f; }
+        .btn-secondary { background: rgba(255, 255, 255, 0.15); color: white; }
+        .btn-danger { background-color: var(--delete-color); color: white; }
+
+        .homework-card, .correction-homework-card { padding: 20px; transition: transform 0.3s ease, box-shadow 0.3s ease; }
+
+        #dashboard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .homework-card { cursor: pointer; display: flex; flex-direction: column; }
+        .homework-card:hover { transform: translateY(-5px); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2); }
+        .homework-card-title { font-size: 1.2em; font-weight: 600; margin-bottom: 10px; flex-grow: 1; color: var(--text-color-primary); }
+        .homework-card-footer { display: flex; justify-content: space-between; align-items: center; color: var(--text-color-secondary); font-size: 0.9em; }
+        .status-badge { background-color: var(--warning-color); color: #1d1d1f; padding: 4px 10px; border-radius: 50px; font-weight: 600; }
+        .status-badge.all-done { background-color: var(--primary-color); color: white; }
+
+        #tracking-title-card { padding: 15px 25px; margin-bottom: 20px; display: inline-block; }
+        #tracking-title { margin: 0; }
+
+        #student-checklist-card { padding: 30px; }
+        #student-checklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(85px, 1fr)); gap: 15px; }
+        .student-item { display: flex; align-items: center; justify-content: center; padding: 15px 10px; border: 2px solid var(--warning-color); border-radius: var(--control-border-radius); font-size: 1.2em; font-weight: 600; cursor: pointer; transition: all 0.2s ease-in-out; position: relative; color: var(--warning-color); }
+        .student-item.completed { background-color: var(--primary-color); border-color: var(--primary-color); color: #fff; text-decoration: none; opacity: 0.8; }
+        .student-item.completed::after { content: '✔'; position: absolute; top: 5px; right: 8px; font-size: 0.8em; font-weight: bold; }
+        
+        #consolidated-list-container { display: flex; flex-direction: column; gap: 20px; }
+        .correction-homework-card { padding: 25px; }
+        .correction-homework-title { font-size: 1.3em; font-weight: 600; margin-bottom: 15px; color: var(--text-color-primary); }
+        .student-tags-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 15px; }
+        .correction-tag { background-color: var(--warning-color); color: #1d1d1f; padding: 12px 10px; border: none; border-radius: var(--control-border-radius); font-size: 1.3em; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer; transition: all 0.2s ease; text-align: center; }
+        .correction-tag:hover { transform: scale(1.05); filter: brightness(1.1); }
+        
+        .footer-actions { margin-top: 30px; display: flex; gap: 15px; justify-content: flex-end; align-items: center; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); background: rgba(0,0,0,0.3); align-items: center; justify-content: center; z-index: 10; opacity: 0; transition: opacity 0.3s ease; }
+        .modal.visible { display: flex; opacity: 1; }
+        .modal-card { padding: 30px; max-width: 420px; width: 90%; transform: scale(0.95); transition: transform 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+        .modal.visible .modal-card { transform: scale(1); }
+        .control-group label { display: block; color: var(--text-color-secondary); font-weight: 500; font-size: 0.9em; margin-bottom: 8px; }
+        .modal-actions { display: flex; gap: 15px; margin-top: 30px; }
+
+        /* 【新增】創作者署名樣式 */
+        .creator-credit {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: rgba(255, 255, 255, 0.7);
+            padding: 8px 16px;
+            border-radius: var(--control-border-radius);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 13px;
+            font-weight: 500;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            z-index: 100;
+        }
+        .creator-credit:hover {
+            color: #fff;
+            background: rgba(0, 0, 0, 0.3);
+            transform: translateY(-2px) translateX(-50%);
+        }
+        .header { flex-wrap: wrap; }
+        .modal-card { max-height: 90vh; overflow-y: auto; }
+        .hint { color: var(--text-color-secondary); font-size: 0.9em; }
+        #option-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+        .chip { background: rgba(255,255,255,0.15); color: #fff; padding: 10px 16px; }
+        .chip[aria-pressed="true"] { background: var(--primary-color); }
+        .check { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 0.9em; }
+        .check input { width: auto; }
+        textarea { width: 100%; font: inherit; color: var(--text-color-primary); background: var(--input-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 12px 18px; resize: vertical; }
+        .control-group + .control-group { margin-top: 20px; }
+        #option-chips { display: block; }
+        #option-chips h3 { margin: 0 0 10px; font-size: 1em; }
+        .chip-group { margin-bottom: 20px; }
+        .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+        .page-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+        .page-row[hidden] { display: none; }
+        .page-row span { white-space: nowrap; min-width: 4.5em; }
+        .page-row input { padding: 10px 14px; }
+        .correction-homework-title { margin-top: 0; }
+    </style>
+</head>
+<body>
+    
+    <div id="dashboard-screen" class="app-screen">
+        <div class="container">
+            <div class="header"><h1>作業總覽</h1><div style="display:flex; gap: 10px;"><button id="show-consolidated-btn" class="btn-warning">查看總訂正名單</button><button id="show-settings-btn" class="btn-secondary">班級設定</button><button id="show-add-modal-btn" class="btn-primary">新增作業</button></div></div>
+            <div id="dashboard-grid"></div>
+        </div>
+    </div>
+    <div id="tracking-screen" class="app-screen">
+        <div class="container">
+            <div class="header">
+                <div id="tracking-title-card" class="card"><h1 id="tracking-title"></h1></div>
+                <button id="back-to-dashboard-btn" class="btn-secondary">返回總覽</button>
+            </div>
+            <div id="student-checklist-card" class="card"><div id="student-checklist"></div></div>
+            <div class="footer-actions"><button id="delete-homework-btn" class="btn-danger">刪除此作業</button></div>
+        </div>
+    </div>
+    <div id="consolidated-screen" class="app-screen">
+         <div class="container">
+            <div class="header"><h1>總訂正名單</h1><button id="back-to-dashboard-from-consolidated-btn" class="btn-secondary">返回總覽</button></div>
+            <div id="consolidated-list-container"></div>
+        </div>
+    </div>
+    <div id="add-homework-modal" class="modal">
+        <div class="modal-card">
+            <h2>新增作業</h2>
+            <p class="hint">點選作業（可複選）</p>
+            <div id="option-chips"></div>
+            <div class="control-group"><label for="homework-title-input">其他作業</label><input type="text" id="homework-title-input" placeholder="例如：數學習作 P.30-32"></div>
+            <label class="check"><input type="checkbox" id="save-option">加到常用選項</label>
+            <p id="seat-summary" class="hint"></p>
+            <div class="modal-actions"><button id="cancel-add-btn" class="btn-secondary" style="flex: 1;">取消</button><button id="confirm-add-btn" class="btn-primary" style="flex: 1;">確認新增</button></div>
+        </div>
+    </div>
+    <div id="settings-modal" class="modal">
+        <div class="modal-card">
+            <h2>班級設定</h2>
+            <div class="control-group"><label for="max-seat">最後一個座號</label><input type="number" id="max-seat" min="1" max="100"></div>
+            <div class="control-group"><label for="skip-seats">沒有使用的座號（沒有就留空）</label><input type="text" id="skip-seats" placeholder="例如：15-20, 23"></div>
+            <div class="control-group"><label for="options-text">常用作業（一行一類，格式：分類：項目、項目）</label><textarea id="options-text" rows="6"></textarea></div>
+            <div class="modal-actions"><button id="cancel-settings-btn" class="btn-secondary" style="flex: 1;">取消</button><button id="save-settings-btn" class="btn-primary" style="flex: 1;">儲存設定</button></div>
+        </div>
+    </div>
+
+    <div id="confirm-modal" class="modal">
+        <div class="modal-card">
+            <p id="confirm-text"></p>
+            <div class="modal-actions"><button id="confirm-no" class="btn-secondary" style="flex: 1;">取消</button><button id="confirm-yes" class="btn-primary" style="flex: 1;">確定</button></div>
+        </div>
+    </div>
+
+    <script>
+        // JavaScript 邏輯與 v3.6 完全相同，無需修改
+        document.addEventListener('DOMContentLoaded', () => {
+            const screens = { dashboard: document.getElementById('dashboard-screen'), tracking: document.getElementById('tracking-screen'), consolidated: document.getElementById('consolidated-screen') };
+            const dashboardGrid = document.getElementById('dashboard-grid');
+            const showAddModalBtn = document.getElementById('show-add-modal-btn');
+            const showConsolidatedBtn = document.getElementById('show-consolidated-btn');
+            const trackingTitle = document.getElementById('tracking-title');
+            const studentChecklist = document.getElementById('student-checklist');
+            const deleteHomeworkBtn = document.getElementById('delete-homework-btn');
+            const backToDashboardBtn = document.getElementById('back-to-dashboard-btn');
+            const consolidatedListContainer = document.getElementById('consolidated-list-container');
+            const backToDashboardFromConsolidatedBtn = document.getElementById('back-to-dashboard-from-consolidated-btn');
+            const addModal = document.getElementById('add-homework-modal');
+            const homeworkTitleInput = document.getElementById('homework-title-input');
+                        const cancelAddBtn = document.getElementById('cancel-add-btn');
+            const confirmAddBtn = document.getElementById('confirm-add-btn');
+
+            let allHomeworks = [];
+            let currentHomeworkId = null;
+
+            const saveData = () => localStorage.setItem('homeworkHelperData_v3_8', JSON.stringify(allHomeworks));
+            const loadData = () => {
+                const data = localStorage.getItem('homeworkHelperData_v3_8');
+                if (data) allHomeworks = JSON.parse(data);
+            };
+
+            const switchScreen = (screenName) => {
+                Object.values(screens).forEach(s => s.classList.remove('active'));
+                screens[screenName].classList.add('active');
+            };
+            
+            const renderDashboard = () => {
+                dashboardGrid.innerHTML = '';
+                if (allHomeworks.length === 0) { dashboardGrid.innerHTML = `<p style="color: var(--text-color-secondary); grid-column: 1 / -1;">目前沒有作業，請點擊右上角新增。</p>`; }
+                allHomeworks.forEach(hw => {
+                    const card = document.createElement('div');
+                    card.className = 'homework-card';
+                    card.dataset.id = hw.id;
+                    const uncompletedCount = hw.students.filter(s => s.needsCorrection).length;
+                    card.innerHTML = `<div class="homework-card-title"></div><div class="homework-card-footer"><span>${hw.date}</span><span class="status-badge ${uncompletedCount === 0 ? 'all-done' : ''}">${uncompletedCount === 0 ? '全班完成' : `${uncompletedCount} 人未訂正`}</span></div>`;
+                    card.querySelector('.homework-card-title').textContent = hw.title;
+                    dashboardGrid.appendChild(card);
+                });
+            };
+            
+            const renderTrackingPage = () => {
+                const homework = allHomeworks.find(hw => hw.id === currentHomeworkId);
+                if (!homework) return;
+                trackingTitle.textContent = homework.title;
+                studentChecklist.innerHTML = '';
+                homework.students.forEach(student => {
+                    const item = document.createElement('div');
+                    item.className = 'student-item';
+                    item.textContent = `${student.id}號`;
+                    item.dataset.id = student.id;
+                    if (!student.needsCorrection) item.classList.add('completed');
+                    studentChecklist.appendChild(item);
+                });
+            };
+
+            const renderConsolidatedPage = () => {
+                consolidatedListContainer.innerHTML = '';
+                const homeworksToCorrect = allHomeworks.filter(hw => hw.students.some(s => s.needsCorrection));
+                if (homeworksToCorrect.length === 0) {
+                    consolidatedListContainer.innerHTML = `<div class="card" style="text-align: center; font-size: 1.5em; color: var(--text-color-primary);">🎉 太棒了！目前所有作業都已完成訂正！</div>`;
+                } else {
+                    // 自動配色：找出畫面上還沒用到（或用得最少）的顏色；已配好的盡量不變
+                    const COLORS = ['#FFC700', '#5AC8FA', '#FF8A80', '#8BE28B', '#C7A6FF', '#FFA94D', '#FF9ECF', '#4DD9C0', '#D4E157', '#A8B8FF'];
+                    const counts = COLORS.map(() => 0);
+                    let changed = false;
+                    homeworksToCorrect.forEach(hw => {
+                        const least = Math.min(...counts);
+                        if (counts[hw.color] !== least) { hw.color = counts.indexOf(least); changed = true; }
+                        counts[hw.color]++;
+                    });
+                    if (changed) saveData();
+                    homeworksToCorrect.forEach(hw => {
+                        const card = document.createElement('div');
+                        card.className = 'card correction-homework-card';
+                        card.style.border = `3px solid ${COLORS[hw.color]}`;
+                        const title = document.createElement('h3');
+                        title.className = 'correction-homework-title';
+                        title.textContent = hw.title;
+                        card.appendChild(title);
+                        const tagsGrid = document.createElement('div');
+                        tagsGrid.className = 'student-tags-grid';
+                        const studentsToCorrect = hw.students.filter(s => s.needsCorrection);
+                        studentsToCorrect.forEach(student => {
+                            const tag = document.createElement('button');
+                            tag.className = 'correction-tag';
+                            tag.style.backgroundColor = COLORS[hw.color];
+                            tag.textContent = `${student.id}號`;
+                            tag.dataset.studentId = student.id;
+                            tag.dataset.homeworkId = hw.id;
+                            tagsGrid.appendChild(tag);
+                        });
+                        card.appendChild(tagsGrid);
+                        consolidatedListContainer.appendChild(card);
+                    });
+                }
+                switchScreen('consolidated');
+            };
+
+            const toggleStudentStatus = (e) => {
+                if (!e.target.classList.contains('student-item')) return;
+                const studentId = parseInt(e.target.dataset.id, 10);
+                const homework = allHomeworks.find(hw => hw.id === currentHomeworkId);
+                const student = homework.students.find(s => s.id === studentId);
+                if (student) {
+                    student.needsCorrection = !student.needsCorrection;
+                    e.target.classList.toggle('completed');
+                    saveData();
+                }
+            };
+            
+            function ask(message, onYes) {
+                const modal = document.getElementById('confirm-modal');
+                const yes = document.getElementById('confirm-yes');
+                const no = document.getElementById('confirm-no');
+                document.getElementById('confirm-text').textContent = message;
+                no.style.display = onYes ? '' : 'none';
+                yes.onclick = () => { modal.classList.remove('visible'); if (onYes) onYes(); };
+                no.onclick = () => modal.classList.remove('visible');
+                modal.classList.add('visible');
+            }
+
+            const studentConfirmsSingleCorrection = (e) => {
+                const tag = e.target.closest('.correction-tag');
+                if (!tag) return;
+                const studentId = parseInt(tag.dataset.studentId);
+                const homeworkId = parseInt(tag.dataset.homeworkId);
+                const homework = allHomeworks.find(hw => hw.id === homeworkId);
+                ask(`【${studentId}號】同學，你確定已經訂正好「${homework.title}」了嗎？`, () => {
+                    const student = homework.students.find(s => s.id === studentId);
+                    if (!student) return;
+                    student.needsCorrection = false;
+                    saveData();
+                    tag.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
+                    tag.style.transform = 'scale(0)';
+                    tag.style.opacity = '0';
+                    setTimeout(() => { renderConsolidatedPage(); }, 300);
+                });
+            };
+
+            const $ = id => document.getElementById(id);
+            const SETTINGS_KEY = 'homeworkHelperSettings';
+            // 下面是第一次使用時的預設值，之後以「班級設定」儲存的內容為準
+            let settings = { maxSeat: 28, skip: '15-20', categories: [
+                { name: '數學', items: ['數習', '數八格', '數補', '數課'] },
+                { name: '國語', items: ['國講預習', '甲本', '乙本', '甲補', '乙補', '短文', '國習', '日記'] },
+                { name: '社會', items: ['社補', '社習'] },
+                { name: '考試', items: ['聽寫', '國卷', '數卷', '社卷'] }
+            ] };
+            const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+            // 保留上一版自己新增過的選項
+            if (!saved.categories && saved.options) {
+                const extras = saved.options.filter(o => !['國語習作', '數學習作', '聯絡簿簽名'].includes(o));
+                if (extras.length) settings.categories.push({ name: '其他', items: extras });
+            }
+            delete saved.options;
+            Object.assign(settings, saved);
+            const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+            const selected = new Map(); // 項目 → 頁數或單元
+
+            // 回傳實際使用的座號；格式看不懂時回傳 null
+            const getSeats = (max, skip) => {
+                const skipped = new Set();
+                const parts = skip.normalize('NFKC').replace(/\s*[-~–到]\s*/g, '-').split(/[,、\s]+/).filter(Boolean);
+                for (const part of parts) {
+                    const m = part.match(/^(\d+)(?:-(\d+))?$/);
+                    if (!m) return null;
+                    const a = Number(m[1]), b = Number(m[2] || m[1]);
+                    for (let i = Math.min(a, b); i <= Math.min(Math.max(a, b), max); i++) skipped.add(i);
+                }
+                return Array.from({ length: max }, (_, i) => i + 1).filter(n => !skipped.has(n));
+            };
+
+            const renderChips = () => {
+                const box = $('option-chips');
+                box.innerHTML = '';
+                const make = (tag, className, text = '') => {
+                    const el = document.createElement(tag);
+                    el.className = className;
+                    el.textContent = text;
+                    return el;
+                };
+                settings.categories.forEach(cat => {
+                    const group = make('div', 'chip-group');
+                    const chips = make('div', 'chips');
+                    group.append(make('h3', '', cat.name), chips);
+                    cat.items.forEach(name => {
+                        const chip = make('button', 'chip', name);
+                        const row = make('label', 'page-row');
+                        const input = make('input', '');
+                        input.placeholder = '頁數或單元（可不填）';
+                        row.append(make('span', '', name), input);
+                        row.hidden = true;
+                        chip.setAttribute('aria-pressed', false);
+                        chip.addEventListener('click', () => {
+                            const on = !selected.has(name);
+                            on ? selected.set(name, input.value) : selected.delete(name);
+                            chip.setAttribute('aria-pressed', on);
+                            row.hidden = !on;
+                        });
+                        input.addEventListener('input', () => selected.set(name, input.value));
+                        chips.appendChild(chip);
+                        group.appendChild(row);
+                    });
+                    box.appendChild(group);
+                });
+            };
+
+            const addHomework = () => {
+                const typed = homeworkTitleInput.value.trim();
+                const titles = [...selected].map(([name, pages]) => `${name} ${pages.trim()}`.trim());
+                if (typed && !titles.includes(typed)) titles.push(typed);
+                if (!titles.length) { ask('請點選或輸入作業名稱！'); return; }
+                const seats = getSeats(settings.maxSeat, settings.skip);
+                const now = Date.now();
+                titles.forEach((title, i) => allHomeworks.push({ id: now + i, title, date: new Date().toLocaleDateString('zh-TW'), students: seats.map(id => ({ id, needsCorrection: true })) }));
+                if (typed && $('save-option').checked && !settings.categories.some(c => c.items.includes(typed))) {
+                    let other = settings.categories.find(c => c.name === '其他');
+                    if (!other) settings.categories.push(other = { name: '其他', items: [] });
+                    other.items.push(typed);
+                    saveSettings();
+                }
+                saveData();
+                renderDashboard();
+                closeModal();
+            };
+
+            const openSettings = () => {
+                $('max-seat').value = settings.maxSeat;
+                $('skip-seats').value = settings.skip;
+                $('options-text').value = settings.categories.map(c => `${c.name}：${c.items.join('、')}`).join('\n');
+                $('settings-modal').classList.add('visible');
+            };
+            const closeSettings = () => $('settings-modal').classList.remove('visible');
+            const applySettings = () => {
+                const maxSeat = Number($('max-seat').value);
+                const skip = $('skip-seats').value.trim();
+                if (!Number.isInteger(maxSeat) || maxSeat < 1 || maxSeat > 100) { ask('最後一個座號請填 1 到 100 的整數。'); return; }
+                const seats = getSeats(maxSeat, skip);
+                if (!seats || !seats.length) { ask('請檢查沒有使用的座號，格式例如：15-20, 23'); return; }
+                const groups = new Map(), used = new Set();
+                $('options-text').value.split('\n').forEach(line => {
+                    const m = line.match(/^(.*?)[:：](.*)$/);
+                    const name = (m && m[1].trim()) || '其他';
+                    (m ? m[2] : line).split(/[、,，]/).map(t => t.trim()).filter(t => t && !used.has(t)).forEach(item => {
+                        used.add(item);
+                        if (!groups.has(name)) groups.set(name, []);
+                        groups.get(name).push(item);
+                    });
+                });
+                settings = { maxSeat, skip, categories: [...groups].map(([name, items]) => ({ name, items })) };
+                saveSettings();
+                closeSettings();
+            };
+            $('show-settings-btn').addEventListener('click', openSettings);
+            $('cancel-settings-btn').addEventListener('click', closeSettings);
+            $('save-settings-btn').addEventListener('click', applySettings);
+            
+            const deleteHomework = () => {
+                ask('確定要永久刪除此項作業嗎？此操作無法復原。', () => {
+                    allHomeworks = allHomeworks.filter(hw => hw.id !== currentHomeworkId);
+                    saveData();
+                    init();
+                });
+            };
+
+            const showModal = () => {
+                selected.clear();
+                homeworkTitleInput.value = '';
+                $('save-option').checked = false;
+                renderChips();
+                const { maxSeat, skip } = settings;
+                $('seat-summary').textContent = `本次名單共 ${getSeats(maxSeat, skip).length} 人（座號 1–${maxSeat}${skip ? '，不含 ' + skip : ''}）`;
+                addModal.classList.add('visible');
+            };
+            const closeModal = () => addModal.classList.remove('visible');
+            
+            showAddModalBtn.addEventListener('click', showModal);
+            showConsolidatedBtn.addEventListener('click', renderConsolidatedPage);
+            cancelAddBtn.addEventListener('click', closeModal);
+            confirmAddBtn.addEventListener('click', addHomework);
+            dashboardGrid.addEventListener('click', (e) => {
+                const card = e.target.closest('.homework-card');
+                if (card) { currentHomeworkId = parseInt(card.dataset.id, 10); renderTrackingPage(); switchScreen('tracking'); }
+            });
+            consolidatedListContainer.addEventListener('click', studentConfirmsSingleCorrection);
+            studentChecklist.addEventListener('click', toggleStudentStatus);
+            deleteHomeworkBtn.addEventListener('click', deleteHomework);
+            backToDashboardBtn.addEventListener('click', () => { currentHomeworkId = null; renderDashboard(); switchScreen('dashboard'); });
+            backToDashboardFromConsolidatedBtn.addEventListener('click', () => { renderDashboard(); switchScreen('dashboard'); });
+            
+            const init = () => { loadData(); renderDashboard(); switchScreen('dashboard'); };
+            init();
+        });
+    </script>
+</body>
+</html>
