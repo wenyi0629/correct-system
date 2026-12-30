@@ -140,6 +140,7 @@
         <div class="container">
             <div class="header"><h1>作業總覽</h1><div style="display:flex; gap: 10px;"><button id="show-consolidated-btn" class="btn-warning">查看總訂正名單</button><button id="show-settings-btn" class="btn-secondary">班級設定</button><button id="show-add-modal-btn" class="btn-primary">新增作業</button></div></div>
             <div id="dashboard-grid"></div>
+            <div class="footer-actions"><button id="clear-done-btn" class="btn-danger">刪除已完成作業</button></div>
         </div>
     </div>
     <div id="tracking-screen" class="app-screen">
@@ -445,6 +446,15 @@
                 saveSettings();
                 closeSettings();
             };
+            $('clear-done-btn').addEventListener('click', () => {
+                const done = allHomeworks.filter(hw => hw.students.every(s => !s.needsCorrection));
+                if (!done.length) { ask('目前沒有已完成的作業。'); return; }
+                ask(`確定要刪除 ${done.length} 項已完成的作業嗎？此操作無法復原。（${done.map(hw => hw.title).join('、')}）`, () => {
+                    allHomeworks = allHomeworks.filter(hw => !done.includes(hw));
+                    saveData();
+                    renderDashboard();
+                });
+            });
             $('show-settings-btn').addEventListener('click', openSettings);
             $('cancel-settings-btn').addEventListener('click', closeSettings);
             $('save-settings-btn').addEventListener('click', applySettings);
